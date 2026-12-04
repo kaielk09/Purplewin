@@ -23,23 +23,68 @@ jobs:
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Set up NuGet
+        uses: NuGet/setup-nuget@v2
+
       - name: Build
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $ws = $env:GITHUB_WORKSPACE
           $excluded = '[\\/](\.git|build|out|artifacts|third_party|external|extern|deps|vendor)[\\/]'
-          $bin = "$env:GITHUB_WORKSPACE/artifacts/bin"
+          $bin = "$ws/artifacts/bin"
           New-Item -ItemType Directory -Force $bin | Out-Null
+          New-Item -ItemType Directory -Force "$ws/logs" | Out-Null
 
           $built = $false
 
-          # 1) CMake: tylko główny CMakeLists.txt w katalogu głównym repo
-          if (Test-Path "CMakeLists.txt") {
+          # 1) Visual Studio: .sln (priorytet, bo projekt ma XAnan.sln)
+          $solutions = Get-ChildItem . -Filter *.sln -File -Recurse |
+            Where-Object { $_.FullName -notmatch $excluded }
+
+          foreach ($solution in $solutions) {
+            Write-Host "=== Solution: $($solution.FullName) ==="
+
+            # Wybór platformy: x64, a jeśli solution jej nie ma, to Win32
+            $content = Get-Content $solution.FullName -Raw
+            if ($content -match 'Release\|x64') { $platform = "x64" }
+            elseif ($content -match 'Release\|Win32') { $platform = "Win32" }
+            else { $platform = "x64" }
+            Write-Host "Platforma: $platform"
+
+            Write-Host "=== Konfiguracje w solution ==="
+            Select-String -Path $solution.FullName -Pattern '\|(x64|Win32|x86|Any CPU)' |
+              ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
+
+            nuget restore "$($solution.FullName)"
+
+            $errLog = "$ws/logs/msbuild-errors-$($solution.BaseName).log"
+            $fullLog = "$ws/logs/msbuild-full-$($solution.BaseName).log"
+
+            msbuild "$($solution.FullName)" /m /restore `
+              /p:Configuration=Release /p:Platform=$platform `
+              /p:PlatformToolset=v143 `
+              /p:WindowsTargetPlatformVersion=10.0 `
+              /p:RuntimeLibrary=MultiThreaded `
+              /v:minimal `
+              /flp1:"errorsonly;logfile=$errLog" `
+              /flp2:"verbosity=normal;logfile=$fullLog"
+
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "=== BLEDY MSBUILD ==="
+              if (Test-Path $errLog) { Get-Content $errLog | Select-Object -Unique }
+              throw "MSBuild failed: $($solution.Name)"
+            }
+            $built = $true
+          }
+
+          # 2) CMake (tylko gdy nie znaleziono .sln)
+          if (-not $built -and (Test-Path "CMakeLists.txt")) {
             cmake -S . -B build -A x64 `
               -DCMAKE_MSVC_RUNTIME_LIBRARY="MultiThreaded" `
               -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE="$bin" `
               -DCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE="$bin" `
-              -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE="$env:GITHUB_WORKSPACE/build/lib"
+              -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE="$ws/build/lib"
             if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
 
             cmake --build build --config Release --parallel
@@ -47,21 +92,8 @@ jobs:
             $built = $true
           }
 
-          # 2) Visual Studio: .sln (tylko gdy nie ma CMake w root)
           if (-not $built) {
-            $solutions = Get-ChildItem . -Filter *.sln -File -Recurse |
-              Where-Object { $_.FullName -notmatch $excluded }
-
-            foreach ($solution in $solutions) {
-              msbuild "$($solution.FullName)" /m /restore `
-                /p:Configuration=Release /p:Platform=x64
-              if ($LASTEXITCODE -ne 0) { throw "MSBuild failed: $($solution.Name)" }
-              $built = $true
-            }
-          }
-
-          if (-not $built) {
-            throw "No root CMakeLists.txt or .sln found."
+            throw "Nie znaleziono pliku .sln ani glownego CMakeLists.txt."
           }
 
       - name: Collect EXE and DLL (same folder)
@@ -70,7 +102,7 @@ jobs:
           $bin = "$env:GITHUB_WORKSPACE/artifacts/bin"
           New-Item -ItemType Directory -Force $bin | Out-Null
 
-          $skip = '[\\/](\.git|artifacts|CMakeFiles|_deps|obj|Debug|x86|Win32)[\\/]'
+          $skip = '[\\/](\.git|artifacts|logs|CMakeFiles|_deps|obj|Debug|x86|node_modules)[\\/]'
 
           Get-ChildItem . -Recurse -File |
             Where-Object {
@@ -88,7 +120,16 @@ jobs:
       - name: Upload compiled files
         uses: actions/upload-artifact@v4
         with:
-          name: Windows-x64-Release
+          name: Windows-Release
           path: artifacts/bin/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: logs/
+          if-no-files-found: ignore
+          retention-days: 7
