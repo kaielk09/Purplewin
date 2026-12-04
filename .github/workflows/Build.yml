@@ -1,0 +1,87 @@
+
+name: Build Windows DLL and EXE
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Discover and build projects
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $excluded = '[\\/](\.git|build|out|artifacts)[\\/]'
+
+          $cmakeFiles = Get-ChildItem . -Filter CMakeLists.txt -File -Recurse |
+            Where-Object { $_.FullName -notmatch $excluded }
+
+          $index = 0
+          foreach ($file in $cmakeFiles) {
+            $index++
+            $dir = $file.Directory.FullName
+            $buildDir = "$env:GITHUB_WORKSPACE/build/cmake-$index"
+
+            cmake -S "$dir" -B "$buildDir" -A x64
+            if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
+
+            cmake --build "$buildDir" --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+          }
+
+          $solutions = Get-ChildItem . -Filter *.sln -File -Recurse |
+            Where-Object { $_.FullName -notmatch $excluded }
+
+          foreach ($solution in $solutions) {
+            msbuild "$($solution.FullName)" /m /p:Configuration=Release /p:Platform=x64
+            if ($LASTEXITCODE -ne 0) { throw "MSBuild failed" }
+          }
+
+          if ($cmakeFiles.Count -eq 0 -and $solutions.Count -eq 0) {
+            Write-Warning "No CMake or Visual Studio solution found."
+          }
+
+      - name: Collect EXE and DLL
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+
+          Get-ChildItem . -Recurse -File |
+            Where-Object {
+              $_.Extension -in @(".dll", ".exe") -and
+              $_.FullName -notmatch '[\\/](\.git|artifacts)[\\/]'
+            } |
+            ForEach-Object {
+              $relative = [IO.Path]::GetRelativePath(
+                (Get-Location).Path, $_.FullName
+              )
+              $destination = Join-Path artifacts $relative
+              New-Item -ItemType Directory -Force `
+                (Split-Path $destination -Parent) | Out-Null
+              Copy-Item $_.FullName $destination -Force
+            }
+
+      - name: Upload compiled files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64-Release
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
