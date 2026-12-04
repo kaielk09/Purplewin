@@ -1,0 +1,71 @@
+name: Auto unzip ZIP files
+
+on:
+  push:
+    paths:
+      - "*.zip"
+      - "**/*.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP archives safely
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, BadZipFile
+
+          root = Path(".").resolve()
+          output_root = root / "rozpakowane"
+          output_root.mkdir(exist_ok=True)
+
+          archives = [
+              p for p in root.rglob("*")
+              if p.is_file()
+              and p.suffix.lower() == ".zip"
+              and ".git" not in p.parts
+              and "rozpakowane" not in p.parts
+          ]
+
+          for archive in archives:
+              destination = output_root / archive.stem
+              destination.mkdir(parents=True, exist_ok=True)
+
+              try:
+                  with ZipFile(archive) as zf:
+                      for member in zf.infolist():
+                          target = (destination / member.filename).resolve()
+                          if target != destination and destination not in target.parents:
+                              print(f"Skipping unsafe ZIP path: {member.filename}")
+                              continue
+                          if member.is_dir():
+                              target.mkdir(parents=True, exist_ok=True)
+                          else:
+                              target.parent.mkdir(parents=True, exist_ok=True)
+                              with zf.open(member) as source, target.open("wb") as output:
+                                  output.write(source.read())
+                  print(f"Extracted: {archive} -> {destination}")
+              except BadZipFile:
+                  print(f"Skipping invalid ZIP: {archive}")
+          PY
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rozpakowane
+          if ! git diff --cached --quiet; then
+            git commit -m "Automatically extract ZIP archives"
+            git push
+          else
+            echo "No extracted files to commit."
+          fi
