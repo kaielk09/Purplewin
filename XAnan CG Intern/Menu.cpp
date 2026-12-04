@@ -1,5 +1,90 @@
 #include "menu.h"
 #include <string>
+#include <cstdio>
+#include <cctype>
+
+namespace
+{
+	char g_configName[64] = "default";
+	char g_configStatus[128] = "Choose a name, then save or load a profile.";
+
+	std::string ConfigFilePath()
+	{
+		CreateDirectoryA("PurpleWIN", nullptr);
+		CreateDirectoryA("PurpleWIN\\configs", nullptr);
+		return std::string("PurpleWIN\\configs\\") + g_configName + ".ini";
+	}
+	bool ValidConfigName()
+	{
+		if (g_configName[0] == '\0') return false;
+		for (const unsigned char ch : std::string(g_configName))
+			if (!std::isalnum(ch) && ch != '_' && ch != '-') return false;
+		return true;
+	}
+	void WriteConfigValue(const std::string& path, const char* key, int value)
+	{
+		char buffer[24]{};
+		std::snprintf(buffer, sizeof(buffer), "%d", value);
+		WritePrivateProfileStringA("PurpleWIN", key, buffer, path.c_str());
+	}
+	int ReadConfigValue(const std::string& path, const char* key, int fallback)
+	{
+		return static_cast<int>(GetPrivateProfileIntA("PurpleWIN", key, fallback, path.c_str()));
+	}
+	void SavePurpleConfig()
+	{
+		if (!ValidConfigName()) { strcpy_s(g_configStatus, "Invalid name. Use letters, numbers, _ or -."); return; }
+		const std::string path = ConfigFilePath();
+		WriteConfigValue(path, "bESP", Menu::bESP);
+		WriteConfigValue(path, "bAimBot", Menu::bAimBot);
+		WriteConfigValue(path, "AimKey", Menu::Aimbot::AimKey);
+		WriteConfigValue(path, "Client", Menu::Aimbot::Client);
+		WriteConfigValue(path, "TeamCheck", Menu::Aimbot::TeamCheck);
+		WriteConfigValue(path, "AimSize", Menu::Aimbot::AimSize);
+		WriteConfigValue(path, "AimPos", Menu::Aimbot::AimPos);
+		WriteConfigValue(path, "Box", Menu::ESP::Box);
+		WriteConfigValue(path, "BoxType", Menu::ESP::BoxType);
+		WriteConfigValue(path, "Health", Menu::ESP::Health);
+		WriteConfigValue(path, "Name", Menu::ESP::Name);
+		WriteConfigValue(path, "Weapon", Menu::ESP::Weapon);
+		WriteConfigValue(path, "Line", Menu::ESP::Line);
+		WriteConfigValue(path, "LineType", Menu::ESP::LineType);
+		WriteConfigValue(path, "AimCricle", Menu::ESP::AimCricle);
+		WriteConfigValue(path, "CricleType", Menu::ESP::CricleType);
+		WriteConfigValue(path, "Bone", Menu::ESP::Bone);
+		WriteConfigValue(path, "HeadCricle", Menu::ESP::HeadCricle);
+		WriteConfigValue(path, "Glow", Menu::ESP::Glow);
+		WriteConfigValue(path, "Rander", Menu::Misc::Rander);
+		strcpy_s(g_configStatus, "Profile saved successfully.");
+	}
+	void LoadPurpleConfig()
+	{
+		if (!ValidConfigName()) { strcpy_s(g_configStatus, "Invalid name. Use letters, numbers, _ or -."); return; }
+		const std::string path = ConfigFilePath();
+		Menu::bESP = ReadConfigValue(path, "bESP", Menu::bESP) != 0;
+		Menu::bAimBot = ReadConfigValue(path, "bAimBot", Menu::bAimBot) != 0;
+		Menu::Aimbot::AimKey = ReadConfigValue(path, "AimKey", Menu::Aimbot::AimKey);
+		Menu::Aimbot::Client = ReadConfigValue(path, "Client", Menu::Aimbot::Client) != 0;
+		Menu::Aimbot::TeamCheck = ReadConfigValue(path, "TeamCheck", Menu::Aimbot::TeamCheck) != 0;
+		Menu::Aimbot::AimSize = ReadConfigValue(path, "AimSize", Menu::Aimbot::AimSize);
+		Menu::Aimbot::AimPos = ReadConfigValue(path, "AimPos", Menu::Aimbot::AimPos);
+		Menu::ESP::Box = ReadConfigValue(path, "Box", Menu::ESP::Box) != 0;
+		Menu::ESP::BoxType = ReadConfigValue(path, "BoxType", Menu::ESP::BoxType);
+		Menu::ESP::Health = ReadConfigValue(path, "Health", Menu::ESP::Health) != 0;
+		Menu::ESP::Name = ReadConfigValue(path, "Name", Menu::ESP::Name) != 0;
+		Menu::ESP::Weapon = ReadConfigValue(path, "Weapon", Menu::ESP::Weapon) != 0;
+		Menu::ESP::Line = ReadConfigValue(path, "Line", Menu::ESP::Line) != 0;
+		Menu::ESP::LineType = ReadConfigValue(path, "LineType", Menu::ESP::LineType);
+		Menu::ESP::AimCricle = ReadConfigValue(path, "AimCricle", Menu::ESP::AimCricle) != 0;
+		Menu::ESP::CricleType = ReadConfigValue(path, "CricleType", Menu::ESP::CricleType);
+		Menu::ESP::Bone = ReadConfigValue(path, "Bone", Menu::ESP::Bone) != 0;
+		Menu::ESP::HeadCricle = ReadConfigValue(path, "HeadCricle", Menu::ESP::HeadCricle) != 0;
+		Menu::ESP::Glow = ReadConfigValue(path, "Glow", Menu::ESP::Glow) != 0;
+		Menu::Misc::Rander = ReadConfigValue(path, "Rander", Menu::Misc::Rander) != 0;
+		strcpy_s(g_configStatus, "Profile loaded successfully.");
+	}
+}
+
 
 
 void Menu::start() 
@@ -263,10 +348,20 @@ void Menu::start()
 			//Comfig
 			case 4:
 			{
-				ImGui::BeginChildPos("", ImVec2(620 * dpi_scale, 400 * dpi_scale));
+				ImGui::BeginChildPos("Profiles", ImVec2(620 * dpi_scale, 400 * dpi_scale));
 				{
 					ImGui::SetWindowFontScale(dpi_scale);
-
+					ImGui::Text("CONFIG PROFILES");
+					ImGui::TextDisabled("Profiles are stored locally in PurpleWIN\\configs.");
+					ImGui::Spacing();
+					ImGui::SetNextItemWidth(280 * dpi_scale);
+					ImGui::InputText("Profile name", g_configName, sizeof(g_configName));
+					ImGui::Spacing();
+					if (ImGui::Button("Save profile", ImVec2(135 * dpi_scale, 34 * dpi_scale))) SavePurpleConfig();
+					ImGui::SameLine();
+					if (ImGui::Button("Load profile", ImVec2(135 * dpi_scale, 34 * dpi_scale))) LoadPurpleConfig();
+					ImGui::Spacing();
+					ImGui::TextWrapped("%s", g_configStatus);
 				}
 				ImGui::EndChild();
 			}
