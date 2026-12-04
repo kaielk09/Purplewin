@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "Address.h"
 #include "LocalPlayer.h"
 #include "Entity.h"
@@ -20,7 +21,7 @@ namespace Aimbot
 	Vector3 GetTargetAngle(Vector3 pTargetPos);
 	bool ShotTarget();
 	void ReleaseMouseButton();
-};
+}
 
 namespace Target
 {
