@@ -2,6 +2,7 @@
 #include <string>
 #include <cstdio>
 #include <cctype>
+#include <cmath>
 
 namespace
 {
@@ -154,6 +155,42 @@ void Menu::start()
 		ImGui::PopStyleColor();
 
 		ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0 + p.x, 0 + p.y), ImVec2(855 * dpi_scale + p.x, 790 * dpi_scale + p.y), ImGui::GetColorU32(colors::main_color), s.WindowRounding);
+		// Soft animated PurpleWIN ambience: moving glow, drifting particles and a live status pulse.
+		{
+			ImDrawList* draw = ImGui::GetWindowDrawList();
+			const float t = static_cast<float>(ImGui::GetTime());
+			const float pulse = 0.5f + 0.5f * std::sin(t * 1.8f);
+			const ImU32 glowA = IM_COL32(122, 76, 220, static_cast<int>(18 + pulse * 18));
+			const ImU32 glowB = IM_COL32(75, 55, 145, 0);
+
+			draw->AddRectFilledMultiColor(
+				ImVec2(p.x + 173 * dpi_scale, p.y),
+				ImVec2(p.x + 855 * dpi_scale, p.y + 7 * dpi_scale),
+				IM_COL32(112, 78, 210, 230), IM_COL32(177, 130, 255, 190),
+				IM_COL32(70, 53, 130, 0), IM_COL32(112, 78, 210, 0));
+
+			const float glowX = p.x + (260.f + 500.f * (0.5f + 0.5f * std::sin(t * 0.32f))) * dpi_scale;
+			draw->AddCircleFilled(ImVec2(glowX, p.y + 4 * dpi_scale), (15.f + pulse * 8.f) * dpi_scale, glowA, 32);
+			draw->AddCircleFilled(ImVec2(p.x + 820 * dpi_scale, p.y + 25 * dpi_scale), (3.0f + pulse * 1.5f) * dpi_scale, IM_COL32(166, 132, 255, 210), 24);
+			draw->AddText(tab_text3, 13 * dpi_scale, ImVec2(p.x + 777 * dpi_scale, p.y + 17 * dpi_scale), IM_COL32(177, 165, 211, 255), "LIVE");
+
+			for (int i = 0; i < 13; ++i)
+			{
+				const float phase = t * (0.22f + 0.025f * i) + i * 1.73f;
+				const float x = p.x + (205.f + std::fmod(i * 53.f + t * (7.f + i % 3), 620.f)) * dpi_scale;
+				const float y = p.y + (105.f + std::fmod(i * 47.f + std::sin(phase) * 17.f + t * (3.f + i % 4), 620.f)) * dpi_scale;
+				const int alpha = 18 + static_cast<int>((0.5f + 0.5f * std::sin(phase)) * 35.f);
+				draw->AddCircleFilled(ImVec2(x, y), (1.0f + (i % 3) * 0.35f) * dpi_scale, IM_COL32(173, 139, 255, alpha), 12);
+			}
+
+			// Animated active-section marker in the navigation rail.
+			const float markerY = (60.f + Gui::tabs * 57.f) * dpi_scale;
+			const float markerGlow = 0.55f + 0.45f * std::sin(t * 3.0f);
+			draw->AddRectFilled(ImVec2(p.x + 5 * dpi_scale, p.y + markerY + 3 * dpi_scale),
+				ImVec2(p.x + 8 * dpi_scale, p.y + markerY + 37 * dpi_scale),
+				IM_COL32(165, 126, 255, static_cast<int>(180 + markerGlow * 75)), 3.f * dpi_scale);
+		}
+
 
 		ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0 + p.x, 755 * dpi_scale + p.y), ImVec2(855 * dpi_scale + p.x, 755 * dpi_scale + p.y), ImGui::GetColorU32(colors::lite_color), s.WindowRounding);
 
