@@ -10,29 +10,39 @@ void Menu::start()
 	{
 		ImGuiStyle& s = ImGui::GetStyle();
 
-		s.Colors[ImGuiCol_WindowBg] = ImColor(60, 65, 80, 60);
-		s.Colors[ImGuiCol_ChildBg] = ImColor(20, 20, 20, 255);
-		s.Colors[ImGuiCol_PopupBg] = ImColor(26, 26, 26, 255);
-		s.Colors[ImGuiCol_Text] = ImColor(120, 120, 120, 255);
-		s.Colors[ImGuiCol_TextDisabled] = ImColor(100, 100, 100, 255);
-		s.Colors[ImGuiCol_Border] = ImColor(28, 28, 28, 255);
-		s.Colors[ImGuiCol_TextSelectedBg] = ImColor(25, 22, 33, 100);
+		s.Colors[ImGuiCol_WindowBg] = ImColor(13, 14, 21, 255);
+		s.Colors[ImGuiCol_ChildBg] = ImColor(20, 21, 31, 255);
+		s.Colors[ImGuiCol_PopupBg] = ImColor(24, 24, 36, 255);
+		s.Colors[ImGuiCol_Text] = ImColor(222, 220, 237, 255);
+		s.Colors[ImGuiCol_TextDisabled] = ImColor(132, 132, 153, 255);
+		s.Colors[ImGuiCol_Border] = ImColor(47, 44, 66, 255);
+		s.Colors[ImGuiCol_TextSelectedBg] = ImColor(151, 105, 255, 100);
+		s.Colors[ImGuiCol_FrameBg] = ImColor(25, 26, 39, 255);
+		s.Colors[ImGuiCol_FrameBgHovered] = ImColor(39, 36, 57, 255);
+		s.Colors[ImGuiCol_FrameBgActive] = ImColor(49, 42, 72, 255);
+		s.Colors[ImGuiCol_CheckMark] = ImColor(244, 238, 255, 255);
+		s.Colors[ImGuiCol_SliderGrab] = ImColor(151, 105, 255, 255);
+		s.Colors[ImGuiCol_SliderGrabActive] = ImColor(184, 153, 255, 255);
+		s.Colors[ImGuiCol_Button] = ImColor(38, 33, 55, 255);
+		s.Colors[ImGuiCol_ButtonHovered] = ImColor(58, 46, 86, 255);
+		s.Colors[ImGuiCol_ButtonActive] = ImColor(79, 57, 117, 255);
 
-		s.Colors[ImGuiCol_ScrollbarGrab] = ImColor(24, 24, 24, 255);
-		s.Colors[ImGuiCol_ScrollbarGrabHovered] = ImColor(24, 24, 24, 255);
-		s.Colors[ImGuiCol_ScrollbarGrabActive] = ImColor(24, 24, 24, 255);
+
+		s.Colors[ImGuiCol_ScrollbarGrab] = ImColor(75, 62, 111, 255);
+		s.Colors[ImGuiCol_ScrollbarGrabHovered] = ImColor(111, 86, 164, 255);
+		s.Colors[ImGuiCol_ScrollbarGrabActive] = ImColor(151, 105, 255, 255);
 
 		s.WindowBorderSize = 0;
 		s.WindowPadding = ImVec2(0, 0);
-		s.WindowRounding = 5.f;
+		s.WindowRounding = 12.f;
 		s.PopupBorderSize = 0.f;
-		s.PopupRounding = 5.f;
-		s.ChildRounding = 7;
+		s.PopupRounding = 9.f;
+		s.ChildRounding = 10;
 		s.ChildBorderSize = 1.f;
-		s.FrameBorderSize = 1.0f;
+		s.FrameBorderSize = 0.0f;
 		s.ScrollbarSize = 3.0f;
-		s.FrameRounding = 5.f;
-		s.ItemSpacing = ImVec2(0, 20);
+		s.FrameRounding = 7.f;
+		s.ItemSpacing = ImVec2(0, 15);
 		s.ItemInnerSpacing = ImVec2(10, 0);
 
 		const auto& p = ImGui::GetWindowPos();
@@ -41,17 +51,17 @@ void Menu::start()
 		ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
 		ImGui::BeginChild("G-Tab", ImVec2(173 * dpi_scale, 790 * dpi_scale), false);
 		{
-			ImGui::GetForegroundDrawList()->AddText(tab_text3, 35 * dpi_scale, ImVec2(16 * dpi_scale + p.x, 12 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "XAnanCG2");
+			ImGui::GetForegroundDrawList()->AddText(tab_text3, 35 * dpi_scale, ImVec2(16 * dpi_scale + p.x, 12 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "PurpleWIN");
 			ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0 + p.x, 0 + p.y), ImVec2(273 * dpi_scale + p.x, 790 * dpi_scale + p.y), ImGui::GetColorU32(colors::Tab_Child), s.WindowRounding);
 
 			ImGui::SetCursorPosY(60);
 
 			ImGui::SetWindowFontScale(dpi_scale);
-			if (ImGui::Tab("H", "Aimbot", "Auto Aim Function", 0 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 0;
-			if (ImGui::Tab("G", "Changer", "Inventory & Profile", 1 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale)))Gui::tabs = 1;
-			if (ImGui::Tab("F", "Visuals", "Show Player Esp", 2 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 2;
-			if (ImGui::Tab("E", "Misc", "Other settings", 3 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 3;
-			if (ImGui::Tab("B", "Config", "Manage your configs", 6 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 4;
+			if (ImGui::Tab("H", "Legitbot", "Aim settings", 0 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 0;
+			if (ImGui::Tab("G", "Changer", "Inventory and profile", 1 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale)))Gui::tabs = 1;
+			if (ImGui::Tab("F", "ESP", "Player overlay settings", 2 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 2;
+			if (ImGui::Tab("E", "Misc", "Other options", 3 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 3;
+			if (ImGui::Tab("B", "Configs", "Save and load settings", 4 == Gui::tabs, ImVec2(150 * dpi_scale, 42 * dpi_scale))) Gui::tabs = 4;
 
 		}ImGui::EndChild();
 
@@ -65,8 +75,8 @@ void Menu::start()
 		//   ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0 + p.x, 0 + p.y), ImVec2(705 + p.x, 60 + p.y), ImGui::GetColorU32(colors::lite_color), s.WindowRounding);
 
 
-		ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(10 * dpi_scale + p.x, 765 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Uid:0001");
-		ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(790 * dpi_scale + p.x, 765 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Release");
+		ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(10 * dpi_scale + p.x, 765 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "PURPLEWIN  /  UI");
+		ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(790 * dpi_scale + p.x, 765 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "RIGHT SHIFT");
 		Gui::tab_alpha = ImClamp(Gui::tab_alpha + (7.f * ImGui::GetIO().DeltaTime * (Gui::tabs == Gui::active_tab ? 1.f : -1.f)), 0.f, 1.f);
 		Gui::tab_add = ImClamp(Gui::tab_add + (std::round(50.f) * ImGui::GetIO().DeltaTime * (Gui::tabs == Gui::active_tab ? 1.f : -1.f)), 0.f, 1.f);
 
@@ -89,8 +99,8 @@ void Menu::start()
 
 				ImGui::BeginChildPos("", ImVec2(620 * dpi_scale, 100 * dpi_scale));
 				{
-					ImGui::GetForegroundDrawList()->AddText(tab_text3, 26 * dpi_scale, ImVec2(475 * dpi_scale + p.x, 55 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Aimbot");
-					ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(405 * dpi_scale + p.x, 85 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Help you to kill emery more easy");
+					ImGui::GetForegroundDrawList()->AddText(tab_text3, 26 * dpi_scale, ImVec2(475 * dpi_scale + p.x, 55 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Legitbot");
+					ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(405 * dpi_scale + p.x, 85 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Aim configuration and activation");
 				}
 				ImGui::EndChild();
 				ImGui::SetCursorPosY(120 * dpi_scale);
@@ -176,8 +186,8 @@ void Menu::start()
 			case 2: {
 				ImGui::BeginChildPos("", ImVec2(620 * dpi_scale, 100 * dpi_scale));
 				{
-					ImGui::GetForegroundDrawList()->AddText(tab_text3, 26 * dpi_scale, ImVec2(475 * dpi_scale + p.x, 55 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Visuals");
-					ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(425 * dpi_scale + p.x, 85 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Painting on Object Overlay");
+					ImGui::GetForegroundDrawList()->AddText(tab_text3, 26 * dpi_scale, ImVec2(475 * dpi_scale + p.x, 55 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "ESP");
+					ImGui::GetForegroundDrawList()->AddText(tab_text3, 16 * dpi_scale, ImVec2(425 * dpi_scale + p.x, 85 * dpi_scale + p.y), ImColor(255, 255, 255, 255), "Player overlay and indicators");
 				}
 				ImGui::EndChild();
 				ImGui::SetCursorPosY(120 * dpi_scale);
