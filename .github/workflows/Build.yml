@@ -1,4 +1,3 @@
-
 name: Build Windows DLL and EXE
 
 on:
@@ -24,64 +23,72 @@ jobs:
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Discover and build projects
+      - name: Build
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $excluded = '[\\/](\.git|build|out|artifacts)[\\/]'
+          $excluded = '[\\/](\.git|build|out|artifacts|third_party|external|extern|deps|vendor)[\\/]'
+          $bin = "$env:GITHUB_WORKSPACE/artifacts/bin"
+          New-Item -ItemType Directory -Force $bin | Out-Null
 
-          $cmakeFiles = Get-ChildItem . -Filter CMakeLists.txt -File -Recurse |
-            Where-Object { $_.FullName -notmatch $excluded }
+          $built = $false
 
-          $index = 0
-          foreach ($file in $cmakeFiles) {
-            $index++
-            $dir = $file.Directory.FullName
-            $buildDir = "$env:GITHUB_WORKSPACE/build/cmake-$index"
-
-            cmake -S "$dir" -B "$buildDir" -A x64
+          # 1) CMake: tylko główny CMakeLists.txt w katalogu głównym repo
+          if (Test-Path "CMakeLists.txt") {
+            cmake -S . -B build -A x64 `
+              -DCMAKE_MSVC_RUNTIME_LIBRARY="MultiThreaded" `
+              -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE="$bin" `
+              -DCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE="$bin" `
+              -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE="$env:GITHUB_WORKSPACE/build/lib"
             if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
 
-            cmake --build "$buildDir" --config Release --parallel
-            if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+            cmake --build build --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { throw "CMake build failed" }
+            $built = $true
           }
 
-          $solutions = Get-ChildItem . -Filter *.sln -File -Recurse |
-            Where-Object { $_.FullName -notmatch $excluded }
+          # 2) Visual Studio: .sln (tylko gdy nie ma CMake w root)
+          if (-not $built) {
+            $solutions = Get-ChildItem . -Filter *.sln -File -Recurse |
+              Where-Object { $_.FullName -notmatch $excluded }
 
-          foreach ($solution in $solutions) {
-            msbuild "$($solution.FullName)" /m /p:Configuration=Release /p:Platform=x64
-            if ($LASTEXITCODE -ne 0) { throw "MSBuild failed" }
+            foreach ($solution in $solutions) {
+              msbuild "$($solution.FullName)" /m /restore `
+                /p:Configuration=Release /p:Platform=x64
+              if ($LASTEXITCODE -ne 0) { throw "MSBuild failed: $($solution.Name)" }
+              $built = $true
+            }
           }
 
-          if ($cmakeFiles.Count -eq 0 -and $solutions.Count -eq 0) {
-            Write-Warning "No CMake or Visual Studio solution found."
+          if (-not $built) {
+            throw "No root CMakeLists.txt or .sln found."
           }
 
-      - name: Collect EXE and DLL
+      - name: Collect EXE and DLL (same folder)
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $bin = "$env:GITHUB_WORKSPACE/artifacts/bin"
+          New-Item -ItemType Directory -Force $bin | Out-Null
+
+          $skip = '[\\/](\.git|artifacts|CMakeFiles|_deps|obj|Debug|x86|Win32)[\\/]'
 
           Get-ChildItem . -Recurse -File |
             Where-Object {
               $_.Extension -in @(".dll", ".exe") -and
-              $_.FullName -notmatch '[\\/](\.git|artifacts)[\\/]'
+              $_.FullName -notmatch $skip -and
+              $_.DirectoryName -ne $bin
             } |
             ForEach-Object {
-              $relative = [IO.Path]::GetRelativePath(
-                (Get-Location).Path, $_.FullName
-              )
-              $destination = Join-Path artifacts $relative
-              New-Item -ItemType Directory -Force `
-                (Split-Path $destination -Parent) | Out-Null
-              Copy-Item $_.FullName $destination -Force
+              Copy-Item $_.FullName (Join-Path $bin $_.Name) -Force
             }
+
+          Write-Host "Zebrane pliki:"
+          Get-ChildItem $bin | Format-Table Name, Length
 
       - name: Upload compiled files
         uses: actions/upload-artifact@v4
         with:
           name: Windows-x64-Release
-          path: artifacts/
-          if-no-files-found: warn
+          path: artifacts/bin/
+          if-no-files-found: error
           retention-days: 14
