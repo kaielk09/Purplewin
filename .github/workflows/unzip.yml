@@ -17,54 +17,68 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract ZIP archives safely
+      - name: Extract ZIP archives into repository root
         shell: bash
         run: |
           python3 - <<'PY'
-          from pathlib import Path
+          from pathlib import Path, PurePosixPath
           from zipfile import ZipFile, BadZipFile
 
           root = Path(".").resolve()
-          output_root = root / "rozpakowane"
-          output_root.mkdir(exist_ok=True)
-
           archives = [
               p for p in root.rglob("*")
-              if p.is_file()
-              and p.suffix.lower() == ".zip"
+              if p.is_file() and p.suffix.lower() == ".zip"
               and ".git" not in p.parts
-              and "rozpakowane" not in p.parts
           ]
 
           for archive in archives:
-              destination = output_root / archive.stem
-              destination.mkdir(parents=True, exist_ok=True)
-
               try:
                   with ZipFile(archive) as zf:
-                      for member in zf.infolist():
-                          target = (destination / member.filename).resolve()
-                          if target != destination and destination not in target.parents:
+                      members = [m for m in zf.infolist() if m.filename]
+                      parts = [PurePosixPath(m.filename).parts for m in members]
+
+                      # Remove a shared top-level folder if the ZIP contains one.
+                      strip_first = (
+                          bool(parts)
+                          and all(len(p) > 1 and p[0] == parts[0][0] for p in parts)
+                          and all((root / parts[0][0]).is_dir() or p[0] == parts[0][0] for p in parts)
+                      )
+
+                      for member in members:
+                          raw_parts = PurePosixPath(member.filename).parts
+                          if not raw_parts or raw_parts[0] in (".", "..") or ".git" in raw_parts:
+                              continue
+                          relative_parts = raw_parts[1:] if strip_first else raw_parts
+                          if not relative_parts:
+                              continue
+
+                          target = root.joinpath(*relative_parts).resolve()
+                          if target != root and root not in target.parents:
                               print(f"Skipping unsafe ZIP path: {member.filename}")
                               continue
+                          if target == root / ".github/workflows/unzip.yml":
+                              print("Skipping workflow file to protect automation.")
+                              continue
+
                           if member.is_dir():
                               target.mkdir(parents=True, exist_ok=True)
                           else:
                               target.parent.mkdir(parents=True, exist_ok=True)
                               with zf.open(member) as source, target.open("wb") as output:
                                   output.write(source.read())
-                  print(f"Extracted: {archive} -> {destination}")
+
+                  print(f"Extracted {archive.name} into repository root.")
               except BadZipFile:
-                  print(f"Skipping invalid ZIP: {archive}")
+                  print(f"Skipping invalid ZIP: {archive.name}")
           PY
 
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add rozpakowane
+          git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Automatically extract ZIP archives"
+            git commit -m "Automatically extract ZIP files into root"
             git push
           else
             echo "No extracted files to commit."
